@@ -1,4 +1,17 @@
+# Dependencies
 node_modules
+
+# Build output
 dist
-.DS_Store
+dist-ssr
 *.local
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Model file (13.8 MB - download separately, see README)
+public/efficientdet_lite0_float32.tflite
+
+# Agent task artifacts
+.agents

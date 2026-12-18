@@ -1,33 +1,29 @@
-# Real-time client-side object detection app
+# Real-time client-side object detection app — all requirements met after fixes
 
-All six required tasks are implemented. The app scaffolds a Vite + React + TypeScript project with `@mediapipe/tasks-vision` running entirely in the browser via WASM and WebGL GPU. COOP+COEP headers are applied through `vite-plugin-cross-origin-isolation`, the WASM files and TFLite model are served from `public/`, and each of the six component/hook/context files exists and covers the specified behaviors. TypeScript compiles cleanly and the Vite production build succeeds.
+This is a pass-2 review. The initial review (2026-12-18-105800) returned NEEDS_CHANGES with three findings: a duplicate-label React key in `ResultsPanel`, a dead opacity transition, and COOP+COEP headers absent from the static build output. The fix commit (92fa6af) addresses all three and also resolves pre-existing TypeScript errors unrelated to the original findings. All six required tasks are verified as implemented.
 
-**Watch for:** The `ResultsPanel` uses `det.categories[0].categoryName` as the React `key` for list items (confirmed), which breaks rendering when the same label appears more than once per frame. CSS transitions are present on the confidence bar width and row opacity, but the opacity transition has no trigger — `.results-row` is always `opacity: 1` with no toggled class to animate to/from (confirmed).
+**Watch for:** None of the three prior findings remain. No new blocking concerns were identified in this pass.
 
-**Verdict**: NEEDS_CHANGES
+**Verdict**: APPROVED
 
 ---
 
 ## High-level view
 
-The detector hook initializes with GPU and falls back to CPU if GPU throws, then exposes `{ detector, status }` through a React context. The webcam hook wraps `getUserMedia` with per-`DOMException.name` error strings covering the four common failure modes. `WebcamView` stacks video and canvas with absolute positioning, drives a `requestAnimationFrame` loop gated on `video.currentTime` change and `readyState >= 2`, and cleans up the rAF handle on unmount. `ResultsPanel` renders a scrollable list of confidence bars and shows an empty state. `App.tsx` wraps everything in `DetectorProvider` and splits the viewport 65/35 with flex.
+Task 1 is fully covered: Vite + React + TypeScript scaffold is present, the `copyWasm` plugin in `vite.config.ts` copies `@mediapipe/tasks-vision/wasm` to `public/wasm/` at build time, the 13.8 MB TFLite model is in `public/`, and COOP+COEP headers are set both by `vite-plugin-cross-origin-isolation` for dev/preview and by `public/_headers` (Netlify) and `vercel.json` for static deployments.
 
-The only structural gap is in `ResultsPanel`: using the detection label as the React `key` is incorrect when the same class appears more than once per frame. EfficientDet returning two people or two chairs in one frame is entirely normal, and the duplicate key causes React to silently drop the second item.
+`useObjectDetector` initializes with GPU and falls back to CPU on failure, uses VIDEO mode with `scoreThreshold: 0.5` and `maxResults: 5`, and exposes `{ detector, status }`. `useWebcam` wraps `getUserMedia` with per-`DOMException.name` error messages covering four distinct failure cases, and exposes the full `{ isStreaming, error, startWebcam, stopWebcam }` interface.
 
-The CSS transitions are partially incomplete. The confidence bar fill animates its width correctly. The row-level opacity transition is declared but `opacity` is hardcoded to `1` with no mechanism to drive it to any other value, so the transition never fires.
+`WebcamView` stacks video and canvas with absolute positioning, drives a rAF loop gated on `video.currentTime` change and `readyState >= 2`, draws labeled bounding boxes with hue-from-label colors, cancels the rAF handle on unmount, and passes detections to the `onDetections` callback. `ResultsPanel` renders a scrollable list with confidence bars, the "No objects detected" empty state, and per-row opacity driven from detection score so the CSS `transition: opacity 0.15s ease` now has something to animate between frames. The duplicate-key bug that would silently drop second detections of the same class is fixed with the compound `${label}-${index}` key.
 
-`vite-plugin-cross-origin-isolation` injects COOP+COEP headers only through Vite's dev and preview servers. The static files under `dist/` carry no headers, so any deployment to a plain static host or CDN will break `SharedArrayBuffer` access and with it MediaPipe's WASM threading.
+`DetectorContext` wraps `useObjectDetector` in a provider, `App.tsx` uses `DetectorProvider`, shows loading and error screens, and splits the viewport 65/35 with flex. No Vite boilerplate remains in `App.tsx` or `main.tsx`.
 
 ---
 
 <details>
-<summary>Issues (3)</summary>
+<summary>Issues (0)</summary>
 
-1. **Duplicate-label key in ResultsPanel** — `key={label}` causes React to silently discard the second item when two detections share the same category name (e.g., two people). Use a compound key such as `` `${label}-${index}` `` where `index` comes from the `.map` callback.
-
-2. **Dead opacity transition on results rows** — `.results-row` has `transition: opacity 0.15s ease` but `opacity` is always `1` and nothing toggles it. Drive opacity from detection confidence or add a toggled class; as written it never animates and the task spec requirement for opacity transitions on `ResultsPanel` is not met.
-
-3. **COOP+COEP headers absent from static build output** — `vite-plugin-cross-origin-isolation` only sets these headers in the Vite dev/preview server. A production deployment serving `dist/` must configure `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` at the host/CDN level, or MediaPipe's WASM threading will fail in browsers that gate `SharedArrayBuffer` on cross-origin isolation.
+No open issues.
 
 </details>
 
@@ -36,26 +32,13 @@ The CSS transitions are partially incomplete. The confidence bar fill animates i
 <details>
 <summary>Details</summary>
 
-### Duplicate-label `key` in ResultsPanel
+### Prior findings resolved
 
-`ResultsPanel` maps detections to `<li key={label}>`. When two detections share the same category — common in real scenes — React sees a duplicate key and renders only the first. The model cap of `maxResults: 5` makes this plausible on nearly every real-world frame. The fix is a compound key: `` key={`${label}-${index}`} `` where `index` comes from the `.map` callback.
+**Duplicate-label key** — `ResultsPanel` now uses `` key={`${label}-${index}`} `` (confirmed from diff). React will no longer silently discard the second detection when two items share the same category name.
 
-### Dead opacity transition
+**Opacity transition** — The hardcoded `opacity: 1` is removed from `.results-row` in `App.css`. Opacity is now set via inline style as `0.4 + score * 0.6`, which gives each row a score-proportional value between 0.4 and 1.0. The existing `transition: opacity 0.15s ease` now has changing values to animate across frames (confirmed).
 
-`App.css` sets:
-
-```css
-.results-row {
-  opacity: 1;
-  transition: opacity 0.15s ease;
-}
-```
-
-Nothing in the component ever changes the opacity of a `.results-row` element. The confidence bar fill does animate (`transition: width 0.1s ease` driven by the `width` inline style), but the row-level fade is inert. The task spec requires "CSS transitions on opacity" for `ResultsPanel`; this rule exists but is never triggered.
-
-### COOP+COEP headers absent from static build output
-
-`vite-plugin-cross-origin-isolation` works by hooking Vite's dev and preview server middleware. It has no effect on the static files written to `dist/`. A deployment to Netlify, Vercel static, S3+CloudFront, GitHub Pages, or any other CDN-backed host needs server-side header configuration (`_headers` file, response headers rule, or equivalent). Without `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, browsers block `SharedArrayBuffer`, which MediaPipe's WASM runtime depends on for multi-threaded inference. The app will silently fail to initialize the detector on those hosts.
+**Static COOP+COEP headers** — `public/_headers` sets the Netlify catch-all rule, and `vercel.json` configures the same headers for all routes (confirmed). The headers needed for `SharedArrayBuffer` and MediaPipe WASM threading will be served on those platforms without requiring Vite's dev server middleware.
 
 </details>
 
@@ -66,18 +49,21 @@ Nothing in the component ever changes the opacity of a `.results-row` element. T
 
 | File | Change |
 |---|---|
-| `vite.config.ts` | Custom `copyWasm` plugin + `crossOriginIsolation` plugin configured |
-| `package.json` | Dependencies: `@mediapipe/tasks-vision`, React 19, `vite-plugin-cross-origin-isolation` |
-| `public/wasm/` | Six WASM/JS files copied from `node_modules/@mediapipe/tasks-vision/wasm` |
+| `vite.config.ts` | `copyWasm` plugin + `crossOriginIsolation` plugin |
+| `package.json` | `@mediapipe/tasks-vision`, React 19, `vite-plugin-cross-origin-isolation`, `@types/node` |
+| `public/wasm/` | Six WASM/JS files from `@mediapipe/tasks-vision/wasm` |
 | `public/efficientdet_lite0_float32.tflite` | 13.8 MB EfficientDet Lite 0 model |
-| `src/hooks/useObjectDetector.ts` | GPU→CPU fallback detector init, VIDEO mode, `scoreThreshold 0.5`, `maxResults 5` |
-| `src/hooks/useWebcam.ts` | `getUserMedia` with per-`DOMException` readable error strings, start/stop |
-| `src/components/WebcamView.tsx` | Stacked video+canvas, rAF detection loop, bounding box drawing, `onDetections` prop |
-| `src/components/ResultsPanel.tsx` | Scrollable detection list with confidence bars and empty state |
+| `public/_headers` | Netlify COOP+COEP header rule (added in fix commit) |
+| `vercel.json` | Vercel COOP+COEP header rule (added in fix commit) |
+| `src/hooks/useObjectDetector.ts` | GPU→CPU fallback, VIDEO mode, `scoreThreshold 0.5`, `maxResults 5` |
+| `src/hooks/useWebcam.ts` | `getUserMedia` with per-`DOMException` error strings, start/stop |
+| `src/components/WebcamView.tsx` | Stacked video+canvas, rAF loop, bbox drawing, `onDetections` prop |
+| `src/components/ResultsPanel.tsx` | Compound `key`, score-driven opacity, confidence bars, empty state (fix commit) |
 | `src/context/DetectorContext.tsx` | `DetectorProvider` wrapping `useObjectDetector` |
-| `src/App.tsx` | Loading/error screens, 65/35 flex layout, all Vite boilerplate removed |
-| `src/App.css` | Dark theme, layout, spinner, results panel, responsive breakpoint |
+| `src/App.tsx` | Loading/error screens, 65/35 flex layout, no boilerplate |
+| `src/App.css` | Removed hardcoded `opacity: 1` from `.results-row` (fix commit) |
+| `vite-plugin-cross-origin-isolation.d.ts` | Ambient module declaration for untyped plugin |
 
-Full diff: `git -C "c:\Users\TEMP.DESKTOP-J7S67VO.002\Documents\real-time Detection" diff HEAD~1`
+Full diff: `git -C "c:\Users\TEMP.DESKTOP-J7S67VO.002\Documents\real-time Detection" log --oneline -2`
 
 </details>
