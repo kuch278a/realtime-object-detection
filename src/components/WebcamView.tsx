@@ -1,4 +1,4 @@
-import { useRef, useEffect, useCallback, useContext } from 'react'
+import { useRef, useEffect, useCallback, useContext, useState } from 'react'
 import type { Detection } from '@mediapipe/tasks-vision'
 import { useWebcam } from '../hooks/useWebcam'
 import { DetectorContext } from '../context/DetectorContext'
@@ -21,6 +21,8 @@ export function WebcamView({ onDetections }: WebcamViewProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const rafRef = useRef<number | null>(null)
   const lastVideoTimeRef = useRef<number>(-1)
+  const [currentDetections, setCurrentDetections] = useState<Detection[]>([])
+  const [isCapturing, setIsCapturing] = useState(false)
 
   const { detector } = useContext(DetectorContext)
   const { isStreaming, error, cameras, startWebcam, switchCamera } = useWebcam(videoRef)
@@ -105,6 +107,7 @@ export function WebcamView({ onDetections }: WebcamViewProps) {
         lastVideoTimeRef.current = video.currentTime
         const result = detector!.detectForVideo(video, performance.now())
         const detections = result.detections ?? []
+        setCurrentDetections(detections)
         onDetections(detections)
         drawDetections(detections, canvas)
       }
@@ -126,6 +129,83 @@ export function WebcamView({ onDetections }: WebcamViewProps) {
   useEffect(() => {
     startWebcam()
   }, [startWebcam])
+
+  const captureImage = useCallback(() => {
+    const video = videoRef.current
+    if (!video || !isStreaming) return
+
+    setIsCapturing(true)
+
+    // Create a temporary canvas to capture the full frame with detections
+    const captureCanvas = document.createElement('canvas')
+    captureCanvas.width = video.videoWidth
+    captureCanvas.height = video.videoHeight
+    const ctx = captureCanvas.getContext('2d')
+    if (!ctx) return
+
+    // Draw the video frame
+    ctx.drawImage(video, 0, 0, captureCanvas.width, captureCanvas.height)
+
+    // Draw bounding boxes and labels
+    for (const det of currentDetections) {
+      const box = det.boundingBox
+      if (!box) continue
+
+      const category = det.categories[0]
+      if (!category) continue
+
+      const label = category.categoryName
+      const score = category.score
+      const color = labelColor(label)
+
+      const x = box.originX
+      const y = box.originY
+      const w = box.width
+      const h = box.height
+
+      // Draw bounding box
+      ctx.strokeStyle = color
+      ctx.lineWidth = 3
+      ctx.strokeRect(x, y, w, h)
+
+      // Draw label background
+      const text = `${label} ${Math.round(score * 100)}%`
+      ctx.font = 'bold 20px sans-serif'
+      const textWidth = ctx.measureText(text).width
+      const padding = 8
+      const labelY = y > 30 ? y - 30 : y + h + 30
+
+      ctx.fillStyle = color
+      ctx.fillRect(x - 2, labelY - 24, textWidth + padding * 2, 32)
+
+      // Draw label text
+      ctx.fillStyle = '#000'
+      ctx.fillText(text, x + padding - 2, labelY - 4)
+    }
+
+    // Convert to blob and download
+    captureCanvas.toBlob((blob) => {
+      if (!blob) {
+        setIsCapturing(false)
+        return
+      }
+
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5)
+      const objectNames = currentDetections
+        .map(d => d.categories[0]?.categoryName)
+        .filter((name, idx, arr) => name && arr.indexOf(name) === idx)
+        .join('_')
+      
+      link.download = `detection_${objectNames || 'capture'}_${timestamp}.png`
+      link.href = url
+      link.click()
+      URL.revokeObjectURL(url)
+
+      setIsCapturing(false)
+    }, 'image/png')
+  }, [currentDetections, isStreaming])
 
   return (
     <div className="webcam-container">
@@ -157,6 +237,25 @@ export function WebcamView({ onDetections }: WebcamViewProps) {
               <path d="M17 10l5 5-5 5" />
               <path d="M22 15H9a5 5 0 1 1 0-10h8" />
             </svg>
+          </button>
+        )}
+        {isStreaming && (
+          <button 
+            className="capture-btn"
+            onClick={captureImage}
+            disabled={isCapturing}
+            title="Capture image with detections"
+          >
+            {isCapturing ? (
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="12" cy="12" r="10" opacity="0.3" />
+              </svg>
+            ) : (
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+            )}
           </button>
         )}
       </div>
