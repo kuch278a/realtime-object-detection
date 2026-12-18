@@ -17,13 +17,18 @@ export function useObjectDetector(): UseObjectDetectorResult {
 
     async function init() {
       try {
-        const vision = await FilesetResolver.forVisionTasks('/wasm')
+        // Use import.meta.env.BASE_URL to handle GitHub Pages subdirectory
+        const baseUrl = import.meta.env.BASE_URL
+        const wasmPath = `${baseUrl}wasm`
+        const modelPath = `${baseUrl}efficientdet_lite0_float32.tflite`
+
+        const vision = await FilesetResolver.forVisionTasks(wasmPath)
 
         let det: ObjectDetector
         try {
           det = await ObjectDetector.createFromOptions(vision, {
             baseOptions: {
-              modelAssetPath: '/efficientdet_lite0_float32.tflite',
+              modelAssetPath: modelPath,
               delegate: 'GPU',
             },
             runningMode: 'VIDEO',
@@ -34,7 +39,7 @@ export function useObjectDetector(): UseObjectDetectorResult {
           // GPU failed, fall back to CPU
           det = await ObjectDetector.createFromOptions(vision, {
             baseOptions: {
-              modelAssetPath: '/efficientdet_lite0_float32.tflite',
+              modelAssetPath: modelPath,
               delegate: 'CPU',
             },
             runningMode: 'VIDEO',
