@@ -23,7 +23,7 @@ export function WebcamView({ onDetections }: WebcamViewProps) {
   const lastVideoTimeRef = useRef<number>(-1)
 
   const { detector } = useContext(DetectorContext)
-  const { isStreaming, error, startWebcam } = useWebcam(videoRef)
+  const { isStreaming, error, cameras, startWebcam, switchCamera } = useWebcam(videoRef)
 
   // Sync canvas size with video element rendered size
   useEffect(() => {
@@ -147,6 +147,18 @@ export function WebcamView({ onDetections }: WebcamViewProps) {
           ref={canvasRef}
           className="webcam-canvas"
         />
+        {isStreaming && cameras.length > 1 && (
+          <button 
+            className="camera-switch-btn"
+            onClick={switchCamera}
+            title="Switch camera"
+          >
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M17 10l5 5-5 5" />
+              <path d="M22 15H9a5 5 0 1 1 0-10h8" />
+            </svg>
+          </button>
+        )}
       </div>
     </div>
   )
