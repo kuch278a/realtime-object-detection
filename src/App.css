@@ -166,7 +166,8 @@
 }
 
 .results-row {
-  opacity: 1;
+  /* opacity is set via inline style (0.4 + score*0.6) so higher-confidence
+     detections appear bolder; the transition animates between frames */
   transition: opacity 0.15s ease;
 }
 

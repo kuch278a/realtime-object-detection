@@ -21,7 +21,7 @@ export function ResultsPanel({ detections }: ResultsPanelProps) {
         <p className="results-empty">No objects detected</p>
       ) : (
         <ul className="results-list">
-          {detections.map(det => {
+          {detections.map((det, index) => {
             const category = det.categories[0]
             if (!category) return null
             const label = category.categoryName
@@ -29,7 +29,7 @@ export function ResultsPanel({ detections }: ResultsPanelProps) {
             const color = labelColor(label)
             const pct = Math.round(score * 100)
             return (
-              <li key={label} className="results-row">
+              <li key={`${label}-${index}`} className="results-row" style={{ opacity: 0.4 + score * 0.6 }}>
                 <div className="results-row-header">
                   <span className="results-label">{label}</span>
                   <span className="results-score">{pct}%</span>

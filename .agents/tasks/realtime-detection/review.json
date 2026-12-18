@@ -1,0 +1,9 @@
+{
+  "verdict": "CHANGES_REQUESTED",
+  "findings": [
+    "Duplicate-label key in ResultsPanel — key={label} causes React to silently discard the second item when two detections share the same category name (e.g., two people). Use a compound key such as `${label}-${index}` where index comes from the .map callback.",
+    "Dead opacity transition on results rows — .results-row has transition: opacity 0.15s ease but opacity is always 1 and nothing toggles it. Drive opacity from detection confidence or add a toggled class; as written it never animates and the task spec requirement for opacity transitions on ResultsPanel is not met.",
+    "COOP+COEP headers absent from static build output — vite-plugin-cross-origin-isolation only sets these headers in the Vite dev/preview server. A production deployment serving dist/ must configure Cross-Origin-Opener-Policy: same-origin and Cross-Origin-Embedder-Policy: require-corp at the host/CDN level, or MediaPipe's WASM threading will fail in browsers that gate SharedArrayBuffer on cross-origin isolation."
+  ],
+  "reviewDoc": "c:\\Users\\TEMP.DESKTOP-J7S67VO.002\\Documents\\real-time Detection\\.agents\\tasks\\realtime-detection\\review.md"
+}
