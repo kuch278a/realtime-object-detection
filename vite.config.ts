@@ -28,4 +28,5 @@ export default defineConfig({
     react(),
     crossOriginIsolation(),
   ],
+  base: process.env.GITHUB_ACTIONS ? '/realtime-object-detection/' : '/',
 })

@@ -95,9 +95,25 @@ The default model detects 90 common objects from the COCO dataset. To detect cus
 npm run build
 ```
 
-The `dist/` folder contains the static site. Deploy to any static host (Netlify, Vercel, GitHub Pages, etc.).
+The `dist/` folder contains the static site. Deploy to any static host.
 
-**Note:** The app requires COOP/COEP headers for `SharedArrayBuffer` support. `_headers` (Netlify) and `vercel.json` are included for automatic header injection on those platforms.
+**Important:** The app requires COOP/COEP headers for `SharedArrayBuffer` support (used by MediaPipe WASM threading).
+
+| Platform | Support | Notes |
+|----------|---------|-------|
+| **Netlify** | ✅ Full | `_headers` file configures COOP/COEP automatically |
+| **Vercel** | ✅ Full | `vercel.json` configures COOP/COEP automatically |
+| **GitHub Pages** | ⚠️ Limited | Cannot set custom headers. App falls back to CPU-only mode (slower but functional) |
+| **Cloudflare Pages** | ✅ Full | Add headers in `_headers` file (included) |
+
+### GitHub Pages Deployment
+
+A GitHub Actions workflow is included at `.github/workflows/deploy.yml`. When you push to `master`, it automatically:
+1. Downloads the model file
+2. Builds the app
+3. Deploys to `https://kuch278a.github.io/realtime-object-detection/`
+
+**Note:** GitHub Pages doesn't support custom headers, so the app will run in CPU-only mode (no GPU acceleration). For best performance, use Netlify or Vercel.
 
 ## Browser Requirements
 
