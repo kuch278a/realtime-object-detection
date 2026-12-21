@@ -113,7 +113,7 @@ export function WebcamView({ onDetections, inferenceJSDetector }: WebcamViewProp
     }
   }, [])
 
-  // rAF detection loop - supports local MediaPipe, and InferenceJS
+  // rAF detection loop - supports both MediaPipe AND InferenceJS simultaneously
   useEffect(() => {
     if (!isStreaming) return
     if (!detector && !inferenceJSDetector) return
@@ -131,7 +131,13 @@ export function WebcamView({ onDetections, inferenceJSDetector }: WebcamViewProp
 
         let detections: Detection[] = []
 
-        // Use InferenceJS if provided (local WASM with 3D printer model)
+        // Run MediaPipe detector (for COCO objects)
+        if (detector) {
+          const result = detector.detectForVideo(video, performance.now())
+          detections = result.detections ?? []
+        }
+
+        // ALSO run InferenceJS (for 3D printers) - merges with MediaPipe results
         if (inferenceJSDetector) {
           const now = Date.now()
           // Throttle InferenceJS calls to ~10 FPS (100ms between calls)
@@ -139,16 +145,13 @@ export function WebcamView({ onDetections, inferenceJSDetector }: WebcamViewProp
             lastInferenceCallRef.current = now
             try {
               const predictions = await inferenceJSDetector.infer(video)
-              detections = convertInferenceJSToMediaPipe(predictions, canvas)
+              const inferenceDetections = convertInferenceJSToMediaPipe(predictions, canvas)
+              // Merge both detection results
+              detections = [...detections, ...inferenceDetections]
             } catch (err) {
               console.error('InferenceJS detection error:', err)
             }
           }
-        } 
-        // Use local MediaPipe detector
-        else if (detector) {
-          const result = detector.detectForVideo(video, performance.now())
-          detections = result.detections ?? []
         }
 
         setCurrentDetections(detections)

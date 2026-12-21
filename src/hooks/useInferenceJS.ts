@@ -23,7 +23,7 @@ export function useInferenceJS(): UseInferenceJSResult {
   const workerIdRef = useRef<string | null>(null)
 
   const apiKey = import.meta.env.VITE_ROBOFLOW_API_KEY
-  const modelId = 'biruk-esayas/3d-printers-mcfj7-q85th-1-rfdetr-small-t1'
+  const modelId = 'biruk-esayas/3d-printers-mcfj7-q85th-2-rfdetr-small-t1'
 
   useEffect(() => {
     async function initEngine() {
