@@ -1,25 +1,25 @@
 import { useState, useContext, useCallback } from 'react'
 import type { Detection } from '@mediapipe/tasks-vision'
 import { DetectorProvider, DetectorContext } from './context/DetectorContext'
-import { useRoboflowDetector } from './hooks/useRoboflowDetector'
+import { useInferenceJS } from './hooks/useInferenceJS'
 import { WebcamView } from './components/WebcamView'
 import { ResultsPanel } from './components/ResultsPanel'
 import './App.css'
 
 function AppInner() {
   const { status } = useContext(DetectorContext)
-  const roboflow = useRoboflowDetector()
+  const inferenceJS = useInferenceJS()
   const [detections, setDetections] = useState<Detection[]>([])
-  const [useRoboflow, setUseRoboflow] = useState(false)
+  const [useInferenceJS, setUseInferenceJS] = useState(false)
 
-  // Check if Roboflow API is configured
-  const hasRoboflowAPI = roboflow.status === 'ready'
+  // Check if InferenceJS is configured and ready
+  const hasInferenceJS = inferenceJS.status === 'ready'
 
   const handleDetections = useCallback((dets: Detection[]) => {
     setDetections(dets)
   }, [])
 
-  if (status === 'loading' && !hasRoboflowAPI) {
+  if (status === 'loading' && !hasInferenceJS) {
     return (
       <div className="status-screen">
         <div className="spinner" />
@@ -28,7 +28,7 @@ function AppInner() {
     )
   }
 
-  if (status === 'error' && !hasRoboflowAPI) {
+  if (status === 'error' && !hasInferenceJS) {
     return (
       <div className="status-screen">
         <p className="status-error">Failed to initialize the object detection model.</p>
@@ -39,33 +39,33 @@ function AppInner() {
     )
   }
 
-  if (status === 'error' && hasRoboflowAPI && !useRoboflow) {
+  if (status === 'error' && hasInferenceJS && !useInferenceJS) {
     return (
       <div className="status-screen">
-        <p className="status-error">Local model failed to load.</p>
-        <button className="retry-btn" onClick={() => setUseRoboflow(true)}>
-          Use Roboflow Cloud API Instead
+        <p className="status-error">Local MediaPipe model failed to load.</p>
+        <button className="retry-btn" onClick={() => setUseInferenceJS(true)}>
+          Use InferenceJS (3D Printer Model)
         </button>
         <button className="retry-btn" style={{ marginTop: '12px', background: '#6c757d' }} onClick={() => window.location.reload()}>
-          Retry Local Model
+          Retry MediaPipe Model
         </button>
       </div>
     )
   }
 
-  const shouldUseRoboflow = hasRoboflowAPI && (useRoboflow || status === 'error')
+  const shouldUseInferenceJS = hasInferenceJS && (useInferenceJS || status === 'error')
 
   return (
     <div className="app-layout">
       <div className="webcam-pane">
         <WebcamView 
           onDetections={handleDetections}
-          roboflowDetector={shouldUseRoboflow ? roboflow : undefined}
+          inferenceJSDetector={shouldUseInferenceJS ? inferenceJS : undefined}
         />
       </div>
       <div className="results-pane">
         <ResultsPanel detections={detections} />
-        {shouldUseRoboflow && (
+        {shouldUseInferenceJS && (
           <div style={{ 
             padding: '12px 16px', 
             fontSize: '12px', 
@@ -73,7 +73,7 @@ function AppInner() {
             borderTop: '1px solid #2a2a2a',
             textAlign: 'center'
           }}>
-            🌐 Using Roboflow Cloud API
+            🚀 Using InferenceJS (Local WASM - 3D Printers)
           </div>
         )}
       </div>
