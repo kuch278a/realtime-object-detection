@@ -15,3 +15,8 @@ public/efficientdet_lite0_float32.tflite
 
 # Agent task artifacts
 .agents
+
+# Environment variables (contains API keys)
+.env
+.env.local
+.env.production

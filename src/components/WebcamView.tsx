@@ -2,9 +2,11 @@ import { useRef, useEffect, useCallback, useContext, useState } from 'react'
 import type { Detection } from '@mediapipe/tasks-vision'
 import { useWebcam } from '../hooks/useWebcam'
 import { DetectorContext } from '../context/DetectorContext'
+import type { UseRoboflowDetectorResult, RoboflowDetection } from '../hooks/useRoboflowDetector'
 
 interface WebcamViewProps {
   onDetections: (detections: Detection[]) => void
+  roboflowDetector?: UseRoboflowDetectorResult
 }
 
 function labelColor(label: string): string {
@@ -16,16 +18,36 @@ function labelColor(label: string): string {
   return `hsl(${h}, 80%, 55%)`
 }
 
-export function WebcamView({ onDetections }: WebcamViewProps) {
+export function WebcamView({ onDetections, roboflowDetector }: WebcamViewProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const rafRef = useRef<number | null>(null)
   const lastVideoTimeRef = useRef<number>(-1)
+  const lastRoboflowCallRef = useRef<number>(0)
   const [currentDetections, setCurrentDetections] = useState<Detection[]>([])
   const [isCapturing, setIsCapturing] = useState(false)
 
   const { detector } = useContext(DetectorContext)
   const { isStreaming, error, cameras, startWebcam, switchCamera } = useWebcam(videoRef)
+
+  // Convert Roboflow detection to MediaPipe Detection format
+  const convertRoboflowToMediaPipe = useCallback((rfDets: RoboflowDetection[], canvas: HTMLCanvasElement): Detection[] => {
+    return rfDets.map(rf => ({
+      categories: [{
+        categoryName: rf.class,
+        score: rf.confidence,
+        index: 0,
+        displayName: rf.class
+      }],
+      boundingBox: {
+        originX: rf.x - rf.width / 2,
+        originY: rf.y - rf.height / 2,
+        width: rf.width,
+        height: rf.height,
+        angle: 0
+      }
+    } as Detection))
+  }, [])
 
   // Sync canvas size with video element rendered size
   useEffect(() => {
@@ -91,11 +113,12 @@ export function WebcamView({ onDetections }: WebcamViewProps) {
     }
   }, [])
 
-  // rAF detection loop
+  // rAF detection loop - supports both local and Roboflow API
   useEffect(() => {
-    if (!isStreaming || !detector) return
+    if (!isStreaming) return
+    if (!detector && !roboflowDetector) return
 
-    function loop() {
+    async function loop() {
       const video = videoRef.current
       const canvas = canvasRef.current
       if (!video || !canvas) {
@@ -105,8 +128,38 @@ export function WebcamView({ onDetections }: WebcamViewProps) {
 
       if (video.currentTime !== lastVideoTimeRef.current && video.readyState >= 2) {
         lastVideoTimeRef.current = video.currentTime
-        const result = detector!.detectForVideo(video, performance.now())
-        const detections = result.detections ?? []
+
+        let detections: Detection[] = []
+
+        // Use Roboflow API if provided
+        if (roboflowDetector) {
+          const now = Date.now()
+          // Throttle Roboflow API calls to 1 per second (avoid rate limits)
+          if (now - lastRoboflowCallRef.current > 1000) {
+            lastRoboflowCallRef.current = now
+            try {
+              // Capture current frame as base64
+              const tempCanvas = document.createElement('canvas')
+              tempCanvas.width = video.videoWidth
+              tempCanvas.height = video.videoHeight
+              const tempCtx = tempCanvas.getContext('2d')
+              if (tempCtx) {
+                tempCtx.drawImage(video, 0, 0, tempCanvas.width, tempCanvas.height)
+                const imageData = tempCanvas.toDataURL('image/jpeg', 0.8)
+                const rfDetections = await roboflowDetector.detect(imageData)
+                detections = convertRoboflowToMediaPipe(rfDetections, canvas)
+              }
+            } catch (err) {
+              console.error('Roboflow detection error:', err)
+            }
+          }
+        } 
+        // Use local MediaPipe detector
+        else if (detector) {
+          const result = detector.detectForVideo(video, performance.now())
+          detections = result.detections ?? []
+        }
+
         setCurrentDetections(detections)
         onDetections(detections)
         drawDetections(detections, canvas)
@@ -123,7 +176,7 @@ export function WebcamView({ onDetections }: WebcamViewProps) {
         rafRef.current = null
       }
     }
-  }, [isStreaming, detector, onDetections, drawDetections])
+  }, [isStreaming, detector, roboflowDetector, onDetections, drawDetections, convertRoboflowToMediaPipe])
 
   // Auto-start webcam when component mounts
   useEffect(() => {
