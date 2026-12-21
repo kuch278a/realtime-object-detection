@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dataset Collection Tool - CNC & 3D Printers</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+      color: #333;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    .header {
+      background: white;
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+
+    h1 {
+      font-size: 28px;
+      color: #667eea;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      color: #666;
+      font-size: 14px;
+    }
+
+    .progress-cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .progress-card {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+
+    .progress-card h3 {
+      font-size: 16px;
+      color: #333;
+      margin-bottom: 12px;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 8px;
+      background: #e0e0e0;
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #667eea, #764ba2);
+      border-radius: 4px;
+      transition: width 0.3s ease;
+    }
+
+    .progress-text {
+      font-size: 14px;
+      color: #666;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .progress-text .target {
+      color: #999;
+    }
+
+    .upload-section {
+      background: white;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      margin-bottom: 20px;
+    }
+
+    .category-selector {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .category-btn {
+      padding: 16px;
+      border: 2px solid #e0e0e0;
+      border-radius: 8px;
+      background: white;
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: 500;
+      transition: all 0.2s ease;
+    }
+
+    .category-btn:hover {
+      border-color: #667eea;
+      background: #f5f7ff;
+    }
+
+    .category-btn.active {
+      border-color: #667eea;
+      background: #667eea;
+      color: white;
+    }
+
+    .upload-zone {
+      border: 3px dashed #d0d0d0;
+      border-radius: 12px;
+      padding: 48px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      margin-bottom: 20px;
+    }
+
+    .upload-zone:hover {
+      border-color: #667eea;
+      background: #f5f7ff;
+    }
+
+    .upload-zone.dragover {
+      border-color: #667eea;
+      background: #f5f7ff;
+      transform: scale(1.02);
+    }
+
+    .upload-icon {
+      font-size: 48px;
+      margin-bottom: 12px;
+    }
+
+    .upload-text {
+      font-size: 18px;
+      color: #333;
+      margin-bottom: 8px;
+    }
+
+    .upload-hint {
+      font-size: 14px;
+      color: #999;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    .thumbnail-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 12px;
+      margin-top: 20px;
+    }
+
+    .thumbnail {
+      position: relative;
+      aspect-ratio: 1;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #f0f0f0;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .thumbnail img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .thumbnail-remove {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: rgba(0,0,0,0.7);
+      color: white;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      transition: background 0.2s ease;
+    }
+
+    .thumbnail-remove:hover {
+      background: rgba(220,38,38,0.9);
+    }
+
+    .thumbnail-label {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(0,0,0,0.6);
+      color: white;
+      padding: 4px 8px;
+      font-size: 11px;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .actions {
+      display: flex;
+      gap: 12px;
+      margin-top: 20px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 14px 24px;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-primary {
+      background: #667eea;
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: #5568d3;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 8px rgba(102,126,234,0.3);
+    }
+
+    .btn-secondary {
+      background: #f0f0f0;
+      color: #333;
+    }
+
+    .btn-secondary:hover {
+      background: #e0e0e0;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .instructions {
+      background: white;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+
+    .instructions h2 {
+      font-size: 20px;
+      color: #667eea;
+      margin-bottom: 16px;
+    }
+
+    .instructions ol {
+      margin-left: 20px;
+      line-height: 1.8;
+      color: #555;
+    }
+
+    .instructions li {
+      margin-bottom: 8px;
+    }
+
+    .tip {
+      background: #fff3cd;
+      border-left: 4px solid #ffc107;
+      padding: 12px 16px;
+      margin-top: 16px;
+      border-radius: 4px;
+      font-size: 14px;
+      color: #856404;
+    }
+
+    @media (max-width: 640px) {
+      .progress-cards {
+        grid-template-columns: 1fr;
+      }
+
+      .category-selector {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>📸 Dataset Collection Tool</h1>
+      <p class="subtitle">Collect images for CNC Machine & 3D Printer detection model</p>
+    </div>
+
+    <div class="progress-cards">
+      <div class="progress-card">
+        <h3>⚙️ CNC Machines</h3>
+        <div class="progress-bar">
+          <div class="progress-fill" id="cnc-progress" style="width: 0%"></div>
+        </div>
+        <div class="progress-text">
+          <span id="cnc-count">0</span>
+          <span class="target">/ 100 images</span>
+        </div>
+      </div>
+
+      <div class="progress-card">
+        <h3>🖨️ 3D Printers</h3>
+        <div class="progress-bar">
+          <div class="progress-fill" id="printer-progress" style="width: 0%"></div>
+        </div>
+        <div class="progress-text">
+          <span id="printer-count">0</span>
+          <span class="target">/ 100 images</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="upload-section">
+      <h3 style="margin-bottom: 16px; font-size: 18px;">Select Category</h3>
+      <div class="category-selector">
+        <button class="category-btn active" data-category="cnc_machine">⚙️ CNC Machine</button>
+        <button class="category-btn" data-category="3d_printer">🖨️ 3D Printer</button>
+      </div>
+
+      <div class="upload-zone" id="upload-zone">
+        <div class="upload-icon">📷</div>
+        <div class="upload-text">Click or drag images here</div>
+        <div class="upload-hint">JPG, PNG up to 10MB each</div>
+      </div>
+      <input type="file" id="file-input" accept="image/*" multiple capture="environment">
+
+      <div class="thumbnail-grid" id="thumbnail-grid"></div>
+
+      <div class="actions">
+        <button class="btn btn-secondary" onclick="clearAll()">Clear All</button>
+        <button class="btn btn-primary" id="download-btn" onclick="downloadDataset()" disabled>
+          Download Dataset (ZIP)
+        </button>
+      </div>
+    </div>
+
+    <div class="instructions">
+      <h2>📋 Collection Tips</h2>
+      <ol>
+        <li><strong>Take photos from multiple angles:</strong> Front, side, 3/4 view, close-ups</li>
+        <li><strong>Vary the lighting:</strong> Bright, dim, natural light, artificial light</li>
+        <li><strong>Include context:</strong> Machine running, idle, with operators nearby</li>
+        <li><strong>Capture different models:</strong> Desktop CNC, industrial mills, various 3D printer brands</li>
+        <li><strong>Avoid blurry images:</strong> Hold steady or use a tripod</li>
+      </ol>
+      <div class="tip">
+        <strong>💡 Tip:</strong> You need 100-300 images per category. Start with 100 each, then test your model. Add more if accuracy is low.
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script>
+    const storage = {
+      cnc_machine: [],
+      '3d_printer': []
+    };
+    
+    let currentCategory = 'cnc_machine';
+
+    // Load from localStorage
+    function loadStorage() {
+      const saved = localStorage.getItem('dataset_collection');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        storage.cnc_machine = parsed.cnc_machine || [];
+        storage['3d_printer'] = parsed['3d_printer'] || [];
+        updateUI();
+      }
+    }
+
+    function saveStorage() {
+      localStorage.setItem('dataset_collection', JSON.stringify(storage));
+    }
+
+    // Category selection
+    document.querySelectorAll('.category-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.category-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentCategory = btn.dataset.category;
+        updateThumbnails();
+      });
+    });
+
+    // Upload zone
+    const uploadZone = document.getElementById('upload-zone');
+    const fileInput = document.getElementById('file-input');
+
+    uploadZone.addEventListener('click', () => fileInput.click());
+
+    uploadZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      uploadZone.classList.add('dragover');
+    });
+
+    uploadZone.addEventListener('dragleave', () => {
+      uploadZone.classList.remove('dragover');
+    });
+
+    uploadZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      uploadZone.classList.remove('dragover');
+      handleFiles(e.dataTransfer.files);
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      handleFiles(e.target.files);
+      fileInput.value = '';
+    });
+
+    function handleFiles(files) {
+      Array.from(files).forEach(file => {
+        if (!file.type.startsWith('image/')) return;
+        if (file.size > 10 * 1024 * 1024) {
+          alert(`${file.name} is too large (max 10MB)`);
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          storage[currentCategory].push({
+            name: file.name,
+            data: e.target.result,
+            timestamp: Date.now()
+          });
+          saveStorage();
+          updateUI();
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function updateUI() {
+      // Update progress bars
+      const cncCount = storage.cnc_machine.length;
+      const printerCount = storage['3d_printer'].length;
+
+      document.getElementById('cnc-count').textContent = cncCount;
+      document.getElementById('cnc-progress').style.width = Math.min(cncCount, 100) + '%';
+
+      document.getElementById('printer-count').textContent = printerCount;
+      document.getElementById('printer-progress').style.width = Math.min(printerCount, 100) + '%';
+
+      // Update download button
+      const totalImages = cncCount + printerCount;
+      document.getElementById('download-btn').disabled = totalImages === 0;
+
+      updateThumbnails();
+    }
+
+    function updateThumbnails() {
+      const grid = document.getElementById('thumbnail-grid');
+      grid.innerHTML = '';
+
+      storage[currentCategory].forEach((img, idx) => {
+        const thumb = document.createElement('div');
+        thumb.className = 'thumbnail';
+        thumb.innerHTML = `
+          <img src="${img.data}" alt="${img.name}">
+          <button class="thumbnail-remove" onclick="removeImage(${idx})">×</button>
+          <div class="thumbnail-label">${img.name}</div>
+        `;
+        grid.appendChild(thumb);
+      });
+    }
+
+    function removeImage(idx) {
+      storage[currentCategory].splice(idx, 1);
+      saveStorage();
+      updateUI();
+    }
+
+    function clearAll() {
+      if (confirm('Clear all images? This cannot be undone.')) {
+        storage.cnc_machine = [];
+        storage['3d_printer'] = [];
+        localStorage.removeItem('dataset_collection');
+        updateUI();
+      }
+    }
+
+    async function downloadDataset() {
+      const zip = new JSZip();
+      const cncFolder = zip.folder('cnc_machine');
+      const printerFolder = zip.folder('3d_printer');
+
+      storage.cnc_machine.forEach((img, idx) => {
+        const base64Data = img.data.split(',')[1];
+        cncFolder.file(`cnc_${idx + 1}_${img.name}`, base64Data, { base64: true });
+      });
+
+      storage['3d_printer'].forEach((img, idx) => {
+        const base64Data = img.data.split(',')[1];
+        printerFolder.file(`printer_${idx + 1}_${img.name}`, base64Data, { base64: true });
+      });
+
+      // Add a README
+      zip.file('README.txt', `Dataset Collection
+CNC Machines: ${storage.cnc_machine.length} images
+3D Printers: ${storage['3d_printer'].length} images
+
+Next steps:
+1. Go to https://app.roboflow.com/
+2. Create a new project (Object Detection)
+3. Upload these images
+4. Draw bounding boxes around each machine
+5. Train the model
+6. Download as TensorFlow Lite (.tflite)
+7. Replace the model in your app
+
+Collected on: ${new Date().toLocaleString()}
+`);
+
+      const blob = await zip.generateAsync({ type: 'blob' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `cnc-3dprinter-dataset_${Date.now()}.zip`;
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // Initialize
+    loadStorage();
+  </script>
+</body>
+</html>
