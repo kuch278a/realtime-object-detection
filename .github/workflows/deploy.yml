@@ -36,6 +36,8 @@ jobs:
             https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float32/1/efficientdet_lite0.tflite
 
       - name: Build
+        env:
+          VITE_ROBOFLOW_API_KEY: ${{ secrets.VITE_ROBOFLOW_API_KEY }}
         run: npm run build
 
       - name: Setup Pages
